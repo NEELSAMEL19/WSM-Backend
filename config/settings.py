@@ -45,7 +45,10 @@ INSTALLED_APPS = [
     'rest_framework_simplejwt',
     'accounts',
     'corsheaders',
+
     'warehouse',
+    'shuttle',
+
 ]
 
 MIDDLEWARE = [
