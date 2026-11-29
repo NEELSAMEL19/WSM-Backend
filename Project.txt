@@ -1,0 +1,787 @@
+# Full-stack take-home: Warehouse Management System
+
+Build and deploy a working warehouse management application with a **React + TypeScript frontend** and a **Django REST Framework API**. Use any UI component library. We want to understand how you interpret a brief, make engineering decisions, verify your work, and deliver a system you can explain.
+
+
+
+You have an approx **100-hour submission window from the assessment invitation email hits your inbox**. Submit the deliverables before midnight (11:59pm) on December 1 2026.
+
+
+
+**Expected active effort: approximately 8–12 hours.** Document unfinished work and trade-offs honestly.
+
+## 1. The warehouse
+
+The warehouse floor is a **5×5 grid**. Columns are labelled **A–E** and rows **1–5**, giving locations such as B2 and E5. **A1 is the transfer point**, where pallets enter and leave the warehouse. The other **24 locations are storage locations**. A storage location holds one pallet.
+
+
+
+A shuttle transfers pallets between A1 and storage locations. Operations complete immediately in this application. Physical hardware integration and movement animation are not required. A1 is a transient transfer point: unloading returns a pallet to A1 and removes it from warehouse stock, without a separate tray-clear operation.
+
+
+
+Use synthetic data. This is a small engineering exercise; you do not need to build a production warehouse automation platform.
+
+## 2. Users and access
+
+All users log in and can view the warehouse map, pallet details and shuttle status.
+
+| **Role**       | **Responsibilities**                                                                                                 |
+| -------------- | -------------------------------------------------------------------------------------------------------------------- |
+| **Admin**      | Access every feature. Create users, set/reset passwords, assign auditor or technician roles, and remove user access. |
+| **Auditor**    | Inspect occupancy and pallet placement. View current statistics and historical occupancy on a dashboard.             |
+| **Technician** | Perform pallet loading and unloading.                                                                                |
+
+Auditor access is read-only. The auditor dashboard is available to auditors and admins; user administration is available to admins; stock operations are available to technicians and admins. Implement access restrictions on the backend as well as reflecting them in the UI.
+
+## 3. Application workflows
+
+### Warehouse map
+
+Display the entire floor with location labels and a legend. Use **green for free storage locations** and **red for occupied storage locations**, with text or another indicator so colour is not the only way to understand the state. Clearly distinguish transfer point A1. Selecting an occupied location shows its pallet details.
+
+
+
+Update the map after the user's operations, and show changes made in another session within **five seconds** while the application is active under normal local/network conditions. Polling is acceptable. The application must be usable on desktop and mobile screens.
+
+### Load
+
+A technician selects Load and enters the following in a dialog:
+
+- Pallet number.
+- Barcode.
+- Item/product name.
+- Quantity.
+- Destination storage location.
+
+Submitting represents palletization at A1 followed by shuttle transfer to the selected location. Show the resulting warehouse state and communicate success or failure clearly.
+
+### Unload
+
+A technician selects a storage location and issues Unload. The shuttle returns that location's pallet to A1, and the pallet leaves warehouse stock. Reflect the resulting state in the application.
+
+### Shuttle status
+
+Provide a page showing one shuttle's identifier, status and battery percentage, backed by values stored in the database. All roles can view it. Status editing, battery simulation and hardware communication are not required.
+
+### Auditor dashboard
+
+Show current occupied/free storage counts and a chart showing occupancy and free capacity over the past **seven days**. Supply reproducible sample history and explain how daily values are defined. Include useful pallet and warehouse information for inspection. Historical sample data is acceptable; document how it relates to current state.
+
+## 4. Your engineering decisions
+
+Turn this brief into a coherent specification and implementation. Identify reasonable assumptions about warehouse behaviour, data, permissions and user interactions. Think through validation, workflow constraints, failure scenarios and the consequences of user actions. Implement the safeguards you consider appropriate and explain your decisions and limitations. UI should be mobile responsive also.
+
+
+
+Your API routes, database schema, component structure, authentication approach and detailed validation policy are your choices. We do not supply an endpoint contract, a database design, reference code or prescribed test cases. Where the brief deliberately leaves a decision open, different reasonable designs are acceptable. Your documentation should make the decision clear and your code should implement it consistently. Assumptions cannot remove the features and role responsibilities explicitly requested above.
+
+
+
+Store warehouse and account state persistently. A static mock-up or browser-only simulation is not a substitute for a functioning frontend, API and database. Additional features are optional and should not displace the requested workflows. Elaborate infrastructure and hardware simulation are unnecessary.
+
+## 5. AI policy and technical ownership
+
+**AI assistance is unrestricted.** You may use any coding agent, assistant, model or editor, including free, paid, hosted and local tools, for planning, implementation, tests, documentation, debugging and deployment. Paid AI access is optional; tool choice, subscription cost, token counts and the amount of manually typed code do not earn marks.
+
+
+
+You are responsible for the complete submission, including AI-generated code and documentation. Understand how its frontend, API, database, authentication, deployment and tests fit together. Do not submit a system you cannot explain merely because an agent generated it successfully.
+
+
+
+**Subsequent interviews may be conducted without AI assistance.** You may be asked to navigate your code, explain design choices and trade-offs, diagnose a failure, or make a small change. Expect questions about any part of the submitted system.
+
+
+
+Summarize your actual AI workflow and verification in `AI_USAGE.md`. Full conversation exports, private prompts, token logs and subscription details are not required. You may use AI to prepare the documentation, but it must accurately describe the submitted code and work performed. If you did not use AI, state that plainly.
+
+
+
+Libraries, templates and reusable components are allowed with appropriate attribution. Identify substantial pre-existing work and your contribution. Do not submit another applicant's completed assessment as your own or have another person complete it for you.
+
+## 6. Candidate-authored Playwright tests
+
+Design your own **Playwright end-to-end testing approach** in the UI repository. Decide which workflows, roles and failure scenarios to cover, how to prepare data, and how to assert outcomes. Tests must exercise your running local UI and API. A separate API test suite is welcome but is not required.
+
+
+
+We do not prescribe test names, scenarios or a test count. **One actually executed, passing Playwright test is sufficient for the basic test-execution condition.** The usefulness of its assertions, integration coverage and repeatability will be reviewed separately. A passing report is not treated as proof that every application feature works, and more test cases do not automatically earn more marks.
+
+
+
+Include a reproducible command and recorded results. Disclose failing or skipped tests and known gaps rather than fabricating results. A setup or test failure is recorded, but does not automatically prevent the source code from being reviewed. Execution reproducibility and test success are recorded separately: a runnable suite can earn delivery credit even when it exposes failures. Those failures remain visible; a suite with no passing test does not meet the basic passing-test expectation.
+
+## 7. Public repositories and local execution
+
+Provide **two public GitHub repositories**, one for the UI and one for the API, with each application at its repository root. Both must be accessible without login or an access invitation. Evaluation uses the exact commits you submit in the form. Everything beyond is ignored.
+
+
+
+The following execution conventions let us start different implementations. They do not prescribe your application API or business design.
+
+### API repository
+
+- Include `manage.py`, `requirements.txt`, migrations, and a backend `README.md` describing setup and supported Python version.
+- Support **SQLite for local evaluation**, honouring `SQLITE_PATH` as the database file path. Hosted deployment may use another persistent relational database. Document material differences between local and deployed operation.
+- Support `python manage.py migrate --noinput` and `python manage.py runserver 127.0.0.1:<port> --noreload`.
+- Prepare demo accounts and warehouse/history data reproducibly on a fresh database. Describe any additional commands in `evaluation.json`.
+- Repeating setup must not duplicate demo accounts or unnecessarily destroy existing non-demo data. A destructive reset, if offered, must be clearly separate and limited to an explicitly selected evaluation database.
+
+### UI repository
+
+- Include `package.json` with application and Playwright dependencies. Document the supported Node.js version.
+- Support `npm install` and `npm start`. Honour `HOST` and `PORT` for the development server.
+- Provide `npm test` as the default noninteractive Playwright command, or specify an alternative in the submission form.
+- Use Chromium for the evaluation suite. The evaluator installs it through Playwright.
+- Read `API_BASE_URL` for the local API and `UI_BASE_URL` / `BASE_URL` for the UI test target. The evaluator also supplies `VITE_API_BASE_URL` and `REACT_APP_API_BASE_URL`; map the appropriate value into your frontend configuration.
+- Include a **full Playwright JSON reporter**, respecting `PLAYWRIGHT_JSON_OUTPUT_FILE`. Do not produce a failure-only report. Commands must finish, return an appropriate exit code and need no interactive input.
+
+For example, a Playwright configuration may include:
+```css
+reporter: [['list'], ['json', { outputFile: process.env.PLAYWRIGHT_JSON_OUTPUT_FILE }]],
+use: { baseURL: process.env.UI_BASE_URL },
+
+```
+
+The evaluator starts the UI and API before running tests. Do not start a competing server from Playwright's `webServer` configuration during evaluation.
+
+### Additional setup configuration
+
+Either repository may include `evaluation.json` with `env`, `setup_commands` and `ready_path`. Setup runs after dependency installation and API migrations, before either server starts. API setup commands run first and have the Python virtual environment on `PATH`.
+```json
+{
+  "env": {
+    "DJANGO_ALLOWED_HOSTS": "127.0.0.1,localhost",
+    "CORS_ALLOWED_ORIGINS": "{ui_url}"
+  },
+  "setup_commands": ["python manage.py seed_demo"],
+  "ready_path": "/health/"
+}
+
+```
+
+This is an example: `seed_demo` is a command you implement, not an existing required Django command. All three configuration keys are optional. Without `ready_path`, the evaluator checks `/`; the selected readiness path must return a successful HTTP response without authentication when the application is ready.
+
+
+
+Environment values support `{api_url}`, `{ui_url}`, `{api_port}`, `{ui_port}` and `{workspace}` placeholders. Escape literal braces as `{{` and `}}`. UI and API entries are combined, with UI entries taking precedence for shared names. Evaluator-supplied base URLs, ports and database path take precedence. Do not put real passwords or secrets in this file. Do not set `EVAL_*` or `GIT_*` variables or override system/tool variables such as `PATH`, `HOME`, `PYTHONPATH`, `NODE_OPTIONS` or `OPENAI_API_KEY`; the runner rejects these overrides. Demo credentials are supplied separately as described below.
+
+### Demo accounts and local credentials
+
+Create these three hosted demo users:
+
+| **Role**   | **Hosted username** | **Local setup reads**                                  |
+| ---------- | ------------------- | ------------------------------------------------------ |
+| Admin      | `demo_admin`        | `EVAL_ADMIN_USERNAME`, `EVAL_ADMIN_PASSWORD`           |
+| Auditor    | `demo_auditor`      | `EVAL_AUDITOR_USERNAME`, `EVAL_AUDITOR_PASSWORD`       |
+| Technician | `demo_technician`   | `EVAL_TECHNICIAN_USERNAME`, `EVAL_TECHNICIAN_PASSWORD` |
+
+Choose a **different disposable hosted password for each account**, between **12 and 128 characters with no whitespace**. Submit each password in its separate form field. There is **no universal default password**. Keep hosted passwords out of the public repositories, documentation and test logs.
+
+
+
+For local evaluation, the organizer supplies all six `EVAL_*` values as environment variables. Your seed/setup code must read them, create or update the corresponding demo accounts, and make them usable by your Playwright suite. Your tests must read these variables instead of embedding hosted credentials. When testing locally yourself, supply your own disposable values through your shell or an uncommitted environment file. Document variable names and setup steps; examples should contain placeholders only.
+
+## 8. Hosted demonstration
+
+Submit working **HTTPS UI and API URLs** and a browser login URL. The UI must connect to the hosted API. Use legitimate free infrastructure: completing this assessment must require **no hosting payment, payment card, paid external API or custom domain**. AI tools used during development may be free or paid at your discretion.
+
+
+
+Choose providers appropriate to your stack and their current terms. No specific provider is mandatory. Do not rely on an ephemeral server filesystem for durable hosted data. Free-tier sleep and ordinary cold starts are acceptable; document them.
+
+
+
+Keep the demo accessible for **14 days after the submission deadline** where the free provider permits. Do not purchase an upgrade for uptime. If a provider outage, expiry or access restriction prevents this, contact the coordinator and preserve the submitted source and reproducible setup for review. Report known deployment limitations in the form.
+
+## 9. Documentation
+
+Keep the primary documents at the **UI repository root**, and link the API repository's setup README. Concise, accurate explanations are preferable to extensive generated prose.
+
+| **File**      | **Include**                                                                                                                                                                                                                                       |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `README.md`   | Project overview; links to both repositories and hosted services; supported runtimes; install/start/migrate/seed instructions; environment variables; test command and results; known limitations. List demo usernames, but not hosted passwords. |
+| `DESIGN.md`   | Your interpretation of the brief; architecture and data relationships; important workflows and permissions; assumptions, validation and failure-handling decisions; trade-offs; deferred work. Explain the historical chart's meaning.            |
+| `AI_USAGE.md` | Tools used or no-AI declaration; the tasks they supported; how you checked outputs; concrete corrections or verification steps; remaining uncertainty.                                                                                            |
+
+Include `.env.example` files with placeholder values where useful. Use synthetic records and avoid confidential employer code, production credentials, private keys and personal data.
+
+## 10. Submission
+
+Use the **Google Form linked in your invitation email**. Supply:
+
+1. Both public GitHub repository URLs and a **full 40-character commit SHA for each**. Branch names, abbreviated hashes and links to changing `HEAD` are insufficient.
+2. Hosted UI URL, hosted API URL and browser login URL.
+3. The three demo usernames and their three passwords in separate fields.
+4. Your UI Playwright command and the repository-relative path of the primary README in the UI repository (`README.md`). The README should link to the committed `DESIGN.md` and `AI_USAGE.md`; separate documentation URLs are not required in the form.
+5. Any deployment limitations, known incomplete features and requested submission declaration.
+
+Only one submission is allowed.
+
+## 11. Evaluation and follow-up
+
+We will run your submitted setup and Playwright suite and review the source code and documentation, including through approved AI-assisted review, to support shortlisting. We do not require fixed application APIs or prescribed test cases. Test quality and engineering reasoning are assessed separately from the suite's reported pass/fail result. Hosted demonstrations may also be checked manually, particularly for shortlisted candidates.
+
+
+
+Different reasonable designs are considered on their merits. Findings must relate to the stated brief or engineering-quality dimensions. Our team will review important uncertainties and suspected issues.
+
+
+
+Be ready to discuss your submitted code and decisions in subsequent interviews, including without AI assistance.
+
+
+
+i have implement auth part tell me further what i need to implement as per assignment let me share my auth implement as well
+
+
+
+\# Authentication Setup\
+\
+This guide walks through the authentication implementation in this project,\
+step by step. It covers the custom user model, role-based account creation,\
+JWT authentication, and the HttpOnly-cookie flow now used for login and token\
+refresh.\
+\
+\## Step 1 – Create a virtual environment\
+\
+From the project directory (the directory containing \`manage.py\`), run:\
+\
+\`\`\`powershell\
+py -m venv venv\
+\`\`\`\
+\
+This creates an isolated Python environment so the project's packages do not\
+interfere with other Python projects on the computer.\
+\
+\## Step 2 – Activate the virtual environment\
+\
+In PowerShell, run:\
+\
+\`\`\`powershell\
+.\venv\Scripts\Activate.ps1\
+\`\`\`\
+\
+When activation succeeds, the prompt normally shows \`(venv)\`. If PowerShell\
+does not allow activation, use \`.\venv\Scripts\python.exe\` instead of \`python\`\
+in the commands below.\
+\
+\## Step 3 – Install the project packages\
+\
+\`\`\`powershell\
+python -m pip install Django djangorestframework djangorestframework-simplejwt django-cors-headers\
+\`\`\`\
+\
+These packages provide:\
+\
+\- \*\*Django\*\* – the web framework, user model, password hashing, and CSRF\
+&#x20; protection.\
+\- \*\*Django REST Framework\*\* – API views, serializers, and permissions.\
+\- \*\*SimpleJWT\*\* – JWT creation and validation.\
+\- \*\*django-cors-headers\*\* – CORS support if a browser frontend is hosted on a\
+&#x20; different origin.\
+\
+\## Step 4 – Create the Django project\
+\
+For a new project, run this from the project directory:\
+\
+\`\`\`powershell\
+django-admin startproject config .\
+\`\`\`\
+\
+\`config\` is the project configuration package. The final \`.\` tells Django to\
+create it in the current directory rather than making another nested\
+directory. This repository already has the \`config\` package, so do not rerun\
+this command in the existing project.\
+\
+\## Step 5 – Create the accounts app\
+\
+For a new project, run:\
+\
+\`\`\`powershell\
+python manage.py startapp accounts\
+\`\`\`\
+\
+The \`accounts\` app contains the custom user model, serializers, permissions,\
+authentication class, views, and API routes. It is already present in this\
+repository.\
+\
+\## Step 6 – Register the required Django apps\
+\
+In \`config/settings.py\`, ensure the relevant apps are in \`INSTALLED_APPS\`:\
+\
+\`\`\`python\
+INSTALLED_APPS = [\
+&#x20;   \# Django apps ...\
+&#x20;   'rest_framework',\
+&#x20;   'rest_framework_simplejwt',\
+&#x20;   'corsheaders',\
+&#x20;   'accounts',\
+]\
+\`\`\`\
+\
+\`rest_framework\` enables the API framework, \`rest_framework_simplejwt\`\
+provides JWT support, \`corsheaders\` provides CORS middleware, and \`accounts\`\
+registers this project's authentication app with Django.\
+\
+\## Step 7 – Configure the custom user model\
+\
+In \`config/settings.py\`, set:\
+\
+\`\`\`python\
+AUTH_USER_MODEL = 'accounts.User'\
+\`\`\`\
+\
+This tells Django to use the project's custom \`User\` model instead of the\
+built-in user model. Configure this before applying migrations to a new\
+database, because changing the user model after migrations can be difficult.\
+\
+\## Step 8 – Define the custom user and roles\
+\
+The custom model lives in \`accounts/models.py\`. Its role field provides the\
+application roles:\
+\
+\`\`\`python\
+from django.db import models\
+from django.contrib.auth.models import AbstractUser\
+\
+\
+class User(AbstractUser):\
+\
+&#x20;   ROLE_CHOICES = (\
+&#x20;       ('ADMIN', 'Admin'),\
+&#x20;       ('AUDITOR', 'Auditor'),\
+&#x20;       ('TECHNICIAN', 'Technician'),\
+&#x20;   )\
+\
+&#x20;   role = models.CharField(\
+&#x20;       max_length=20,\
+&#x20;       choices=ROLE_CHOICES,\
+&#x20;       default='TECHNICIAN'\
+&#x20;   )\
+\
+&#x20;   def \_\_str\_\_(self):\
+&#x20;       return self.username\
+\`\`\`\
+\
+\`AbstractUser\` supplies Django's built-in user fields and authentication\
+behavior. \`ROLE_CHOICES\` limits the application role to \`ADMIN\`, \`AUDITOR\`, or\
+\`TECHNICIAN\`; new users default to \`TECHNICIAN\`. Django hashes passwords when\
+users are created with \`create_user()\`. The \`\_\_str\_\_\` method displays the\
+username in the Django admin and other model representations.\
+\
+\## Step 9 – Configure REST Framework and cookie-aware JWT authentication\
+\
+In \`config/settings.py\`, configure DRF to use the project's authentication\
+class:\
+\
+\`\`\`python\
+REST_FRAMEWORK = {\
+&#x20;   'DEFAULT_AUTHENTICATION_CLASSES': (\
+&#x20;       'accounts.authentication.CookieJWTAuthentication',\
+&#x20;   ),\
+}\
+\
+AUTH_COOKIE_SECURE = not DEBUG\
+AUTH_COOKIE_SAMESITE = 'Lax'\
+\`\`\`\
+\
+\`CookieJWTAuthentication\` is defined in \`accounts/authentication.py\`. It\
+accepts JWTs from the \`access_token\` cookie and also continues to accept the\
+\`Authorization: Bearer \<token>\` header for existing clients. If it authenticates\
+from the cookie, it enforces Django CSRF validation for unsafe methods such as\
+POST, PUT, PATCH, and DELETE.\
+\
+The \`Secure\` cookie flag follows \`DEBUG\`: it is enabled when \`DEBUG=False\` and\
+disabled for local HTTP development. \`SameSite=Lax\` is the default cookie\
+policy.\
+\
+\## Step 10 – Create or update database migrations\
+\
+From the project directory, run:\
+\
+\`\`\`powershell\
+python manage.py makemigrations accounts\
+\`\`\`\
+\
+Migrations describe database changes made to models. This repository already\
+contains the initial \`accounts\` migration, so Django may report that there are\
+no new model changes. Create a new migration whenever you later change a\
+model.\
+\
+\## Step 11 – Apply database migrations\
+\
+\`\`\`powershell\
+python manage.py migrate\
+\`\`\`\
+\
+This applies pending migrations and creates the tables needed by Django,\
+including the custom \`accounts.User\` table, authentication and permissions\
+tables, and session tables.\
+\
+\## Step 12 – Create the serializers\
+\
+Serializers validate incoming API data and convert model objects to JSON.\
+\`accounts/serializers.py\` defines:\
+\
+\- \*\*RegisterSerializer\*\* – accepts username, email, password, and role.\
+&#x20; Password is write-only, and \`create_user()\` hashes it before saving.\
+\- \*\*UserSerializer\*\* – returns the current user's id, username, email, and\
+&#x20; application role without exposing the password.\
+\
+The registration serializer is:\
+\
+\`\`\`python\
+from rest_framework import serializers\
+from .models import User\
+\
+\
+class RegisterSerializer(serializers.ModelSerializer):\
+&#x20;   password = serializers.CharField(write_only=True)\
+\
+&#x20;   class Meta:\
+&#x20;       model = User\
+&#x20;       fields = ['id', 'username', 'email', 'password', 'role']\
+\
+&#x20;   def create(self, validated_data):\
+&#x20;       return User.objects.create_user(\*\*validated_data)\
+\`\`\`\
+\
+\`write_only=True\` prevents the submitted password from appearing in responses.\
+Using \`create_user()\` ensures Django hashes the password before saving it.\
+\
+\## Step 13 – Create the registration API view\
+\
+\`RegisterView\` in \`accounts/views.py\` uses \`RegisterSerializer\` to create\
+accounts. It requires an authenticated user and the \`IsAdminRole\` permission.\
+This ensures registration is not available to anonymous users.\
+\
+The role-specific permission is added in Step 22. It checks the custom\
+application role rather than Django's \`is_staff\` flag.\
+\
+The relevant view configuration is:\
+\
+\`\`\`python\
+class RegisterView(generics.CreateAPIView):\
+&#x20;   queryset = User.objects.all()\
+&#x20;   serializer_class = RegisterSerializer\
+&#x20;   permission_classes = [permissions.IsAuthenticated, IsAdminRole]\
+\`\`\`\
+\
+\`CreateAPIView\` handles the create operation, \`queryset\` identifies the model,\
+and \`serializer_class\` validates and saves the submitted account details.\
+\
+\## Step 14 – Create the accounts URL routes\
+\
+\`accounts/urls.py\` connects the views to the API paths. The current routes\
+include:\
+\
+\`\`\`python\
+from django.urls import path\
+from .views import (\
+&#x20;   CSRFTokenView,\
+&#x20;   CurrentUserView,\
+&#x20;   LoginView,\
+&#x20;   LogoutView,\
+&#x20;   RefreshTokenView,\
+&#x20;   RegisterView,\
+)\
+\
+urlpatterns = [\
+&#x20;   path('register/', RegisterView\.as_view(), name='register'),\
+&#x20;   path('csrf/', CSRFTokenView\.as_view(), name='csrf'),\
+&#x20;   path('login/', LoginView\.as_view(), name='login'),\
+&#x20;   path('token/refresh/', RefreshTokenView\.as_view(), name='token_refresh'),\
+&#x20;   path('logout/', LogoutView\.as_view(), name='logout'),\
+&#x20;   path('me/', CurrentUserView\.as_view(), name='current_user'),\
+]\
+\`\`\`\
+\
+The cookie-based login and refresh views replace SimpleJWT's default views in\
+these routes; the default views return JWTs in the response body.\
+\
+\## Step 15 – Connect the accounts routes to the project\
+\
+In \`config/urls.py\`, include the accounts URL configuration:\
+\
+\`\`\`python\
+from django.contrib import admin\
+from django.urls import include, path\
+\
+urlpatterns = [\
+&#x20;   path('admin/', admin.site.urls),\
+&#x20;   path('api/auth/', include('accounts.urls')),\
+]\
+\`\`\`\
+\
+The \`api/auth/\` prefix is added to each route in \`accounts/urls.py\`. For\
+example, the login endpoint is \`POST /api/auth/login/\`.\
+\
+\## Step 16 – Implement cookie-based login and refresh\
+\
+\`LoginView\` and \`RefreshTokenView\` are implemented in \`accounts/views.py\`.\
+They use SimpleJWT to verify credentials and validate refresh tokens, then\
+place the resulting JWTs in cookies:\
+\
+\| Cookie | Purpose |\
+\| --- | --- |\
+\| \`access_token\` | Authenticates normal API requests |\
+\| \`refresh_token\` | Obtains a new access token after the access token expires |\
+\
+Both cookies are HttpOnly, use \`Path=/\`, and have max ages based on the\
+configured SimpleJWT token lifetimes. Login returns a success message in JSON,\
+not the JWT values. Refresh reads the refresh token from its cookie and returns\
+a message while setting a new access cookie.\
+\
+The login and refresh endpoints are CSRF-protected because they issue or\
+renew browser authentication cookies. The current SimpleJWT defaults do not\
+rotate the refresh token.\
+\
+\## Step 17 – Create the current-user serializer\
+\
+\`UserSerializer\` in \`accounts/serializers.py\` defines the safe user details\
+returned to the client:\
+\
+\`\`\`python\
+from rest_framework import serializers\
+from .models import User\
+\
+\
+class UserSerializer(serializers.ModelSerializer):\
+\
+&#x20;   class Meta:\
+&#x20;       model = User\
+&#x20;       fields = ['id', 'username', 'email', 'role']\
+\`\`\`\
+\
+It intentionally does not include the password.\
+\
+\## Step 18 – Create the current-user API view\
+\
+\`CurrentUserView\` in \`accounts/views.py\` requires authentication and serializes\
+\`request.user\`:\
+\
+\`\`\`python\
+class CurrentUserView(APIView):\
+&#x20;   permission_classes = [permissions.IsAuthenticated]\
+\
+&#x20;   def get(self, request):\
+&#x20;       serializer = UserSerializer(request.user)\
+&#x20;       return Response(serializer.data)\
+\`\`\`\
+\
+When the request uses the access cookie, \`CookieJWTAuthentication\` validates\
+it and supplies the authenticated user. Existing Bearer-token clients are also\
+supported.\
+\
+\## Step 19 – Add the CSRF and current-user routes\
+\
+The route list in Step 14 includes \`csrf/\` and \`me/\`:\
+\
+\- \`GET /api/auth/csrf/\` returns a CSRF token for the client and causes Django\
+&#x20; to set the CSRF cookie.\
+\- \`GET /api/auth/me/\` returns information about the authenticated user.\
+\
+The CSRF token must be sent in the \`X-CSRFToken\` header with cookie-based\
+requests that change data.\
+\
+\## Step 20 – Create the first administrator account\
+\
+Create a Django superuser:\
+\
+\`\`\`powershell\
+python manage.py createsuperuser\
+\`\`\`\
+\
+This creates a user that can access Django's administration site. The\
+application's registration permission checks the separate custom \`role\`\
+field, so the role also needs to be set to \`ADMIN\`.\
+\
+\## Step 21 – Assign the \`ADMIN\` application role\
+\
+Run:\
+\
+\`\`\`powershell\
+python manage.py shell -c "from accounts.models import User; User.objects.filter(is_superuser=True).update(role='ADMIN')"\
+\`\`\`\
+\
+\`createsuperuser\` makes the account a Django superuser but does not change the\
+custom role field. This command updates the role so the account can create\
+users through \`/api/auth/register/\`.\
+\
+\## Step 22 – Add the Admin-role permission\
+\
+\`accounts/permissions.py\` defines \`IsAdminRole\`. Its permission check\
+requires an authenticated user with \`request.user.role == 'ADMIN'\`.\
+\
+This is different from \`permissions.IsAdminUser\`, which checks Django's\
+\`is_staff\` flag. The custom permission matches this project's application\
+roles and prevents \`AUDITOR\` and \`TECHNICIAN\` users from registering accounts.\
+\
+The permission is implemented as:\
+\
+\`\`\`python\
+from rest_framework.permissions import BasePermission\
+\
+\
+class IsAdminRole(BasePermission):\
+&#x20;   def has_permission(self, request, view):\
+&#x20;       return (\
+&#x20;           request.user\
+&#x20;           and request.user.is_authenticated\
+&#x20;           and request.user.role == 'ADMIN'\
+&#x20;       )\
+\`\`\`\
+\
+\## Step 23 – Protect the registration view\
+\
+\`RegisterView\` uses both authentication and the custom role permission:\
+\
+\`\`\`python\
+permission_classes = [permissions.IsAuthenticated, IsAdminRole]\
+\`\`\`\
+\
+Both checks must pass before Django creates the account. The registration\
+endpoint is:\
+\
+\`\`\`text\
+POST /api/auth/register/\
+\`\`\`\
+\
+The related imports and complete registration view are:\
+\
+\`\`\`python\
+from rest_framework import generics, permissions\
+from .models import User\
+from .serializers import RegisterSerializer\
+from .permissions import IsAdminRole\
+\
+\
+class RegisterView(generics.CreateAPIView):\
+&#x20;   queryset = User.objects.all()\
+&#x20;   serializer_class = RegisterSerializer\
+&#x20;   permission_classes = [permissions.IsAuthenticated, IsAdminRole]\
+\`\`\`\
+\
+\## Step 24 – Start the development server\
+\
+\`\`\`powershell\
+python manage.py runserver\
+\`\`\`\
+\
+By default, the server is available at \`[http://127.0.0.1:8000/](http://127.0.0.1:8000/)\`. The auth API\
+base path is \`[http://127.0.0.1:8000/api/auth/](http://127.0.0.1:8000/api/auth/)\`.\
+\
+\## Step 25 – Test login and cookies with Postman\
+\
+1\. Send \`GET [http://127.0.0.1:8000/api/auth/csrf/](http://127.0.0.1:8000/api/auth/csrf/)\`.\
+2\. Read the \`csrfToken\` value from the JSON response.\
+3\. Send \`POST [http://127.0.0.1:8000/api/auth/login/](http://127.0.0.1:8000/api/auth/login/)\` with JSON credentials:\
+\
+&#x20;  \`\`\`json\
+&#x20;  {\
+&#x20;    "username": "admin1",\
+&#x20;    "password": "\<your-password>"\
+&#x20;  }\
+&#x20;  \`\`\`\
+\
+4\. Add the \`X-CSRFToken\` request header with the token from Step 2.\
+5\. Keep the cookies returned by the login response. The response body contains\
+&#x20;  a success message; the access and refresh JWTs are in the HttpOnly cookies.\
+6\. Send \`GET [http://127.0.0.1:8000/api/auth/me/](http://127.0.0.1:8000/api/auth/me/)\`. Postman should send the\
+&#x20;  access cookie and receive the current user's details.\
+7\. When needed, send \`POST [http://127.0.0.1:8000/api/auth/token/refresh/](http://127.0.0.1:8000/api/auth/token/refresh/)\` with\
+&#x20;  the refresh cookie and an \`X-CSRFToken\` header.\
+8\. To log out, send \`POST [http://127.0.0.1:8000/api/auth/logout/](http://127.0.0.1:8000/api/auth/logout/)\` with an\
+&#x20;  \`X-CSRFToken\` header. The response expires both cookies.\
+\
+During local development, \`DEBUG=True\`, so the auth cookies are not marked\
+\`Secure\`; this allows them to work over local HTTP.\
+\
+\## Step 26 – Create Auditor and Technician accounts\
+\
+After signing in as an \`ADMIN\`, create accounts with requests to\
+\`POST /api/auth/register/\`. For example:\
+\
+\`\`\`json\
+{\
+&#x20; "username": "technician1",\
+&#x20; "email": "[technician@example.com](mailto:technician@example.com)",\
+&#x20; "password": "\<choose-a-strong-password>",\
+&#x20; "role": "TECHNICIAN"\
+}\
+\`\`\`\
+\
+\`\`\`json\
+{\
+&#x20; "username": "auditor1",\
+&#x20; "email": "[auditor@example.com](mailto:auditor@example.com)",\
+&#x20; "password": "\<choose-a-strong-password>",\
+&#x20; "role": "AUDITOR"\
+}\
+\`\`\`\
+\
+Send the access cookie with these requests. Since registration is a POST\
+request authenticated by a cookie, include the CSRF token in\
+\`X-CSRFToken\` as well.\
+\
+\## Step 27 – Use the cookie flow from a browser frontend\
+\
+For browser requests, include \`credentials: 'include'\` so cookies are stored\
+and sent. Fetch a CSRF token before login, then send it in the header:\
+\
+\`\`\`javascript\
+const csrfResponse = await fetch('/api/auth/csrf/', {\
+&#x20; credentials: 'include',\
+});\
+const { csrfToken } = await csrfResponse.json();\
+\
+const loginResponse = await fetch('/api/auth/login/', {\
+&#x20; method: 'POST',\
+&#x20; credentials: 'include',\
+&#x20; headers: {\
+&#x20;   'Content-Type': 'application/json',\
+&#x20;   'X-CSRFToken': csrfToken,\
+&#x20; },\
+&#x20; body: JSON.stringify({ username, password }),\
+});\
+\`\`\`\
+\
+Continue using \`credentials: 'include'\` for authenticated browser calls.\
+JavaScript cannot read the JWT values because the auth cookies are HttpOnly;\
+the browser sends them automatically. Include the CSRF header on POST, PUT,\
+PATCH, and DELETE requests.\
+\
+\## Step 28 – Production configuration notes\
+\
+Before deploying:\
+\
+1\. Set \`DEBUG=False\` and configure \`ALLOWED_HOSTS\`. Auth cookies then use the\
+&#x20;  \`Secure\` flag and require HTTPS.\
+2\. The default auth cookie policy is \`SameSite=Lax\`, suitable when the frontend\
+&#x20;  and API are same-site.\
+3\. For a cross-site frontend, configure \`AUTH_COOKIE_SAMESITE = 'None'\` and\
+&#x20;  keep auth cookies \`Secure\`. Also configure\
+&#x20;  \`CSRF_COOKIE_SAMESITE = 'None'\` and \`CSRF_COOKIE_SECURE = True\`.\
+4\. For a cross-origin frontend, configure an explicit \`CORS_ALLOWED_ORIGINS\`,\
+&#x20;  \`CORS_ALLOW_CREDENTIALS = True\`, and the frontend origin in\
+&#x20;  \`CSRF_TRUSTED_ORIGINS\`. Do not allow arbitrary origins when credentials are\
+&#x20;  enabled.\
+5\. Keep \`SECRET_KEY\` out of source control and use a production-grade database\
+&#x20;  and deployment configuration.\
+\
+The current logout endpoint clears the browser's cookies but does not\
+blacklist JWTs on the server. A copied refresh token remains valid until it\
+expires.\
+\
+\## Step 29 – Run the tests and Django checks\
+\
+\`\`\`powershell\
+python manage.py test accounts\
+python manage.py check\
+\`\`\`\
+\
+The authentication tests cover setting cookies at login, authenticating with\
+the access cookie, refreshing from the refresh cookie, rejecting missing\
+refresh cookies, clearing cookies on logout, and enforcing CSRF for refresh.\\
