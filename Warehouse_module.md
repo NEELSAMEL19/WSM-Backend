@@ -597,8 +597,17 @@ Available endpoints:
 | GET | `/api/warehouse/pallets/<id>/` | Retrieve one pallet |
 | GET | `/api/warehouse/pallets/search/?q=ABC123` | Search pallet number, barcode, and product name |
 | GET | `/api/warehouse/dashboard/` | Admin/Auditor warehouse summary, pallet list, and seven-day occupancy history |
+| GET | `/api/warehouse/audit-logs/` | Admin/Auditor load and unload history |
+| GET | `/api/warehouse/reports/inventory/` | Admin/Auditor inventory counts grouped by product |
+| GET | `/api/warehouse/reports/activity/` | Admin/Auditor load/unload totals and daily activity |
 | POST | `/api/warehouse/load/` | Load a pallet into a storage location |
 | POST | `/api/warehouse/unload/` | Unload a pallet from a storage location |
+
+Audit log entries are recorded in the same transaction as each successful
+load/unload operation. They preserve the pallet details, storage location,
+actor username, action, and timestamp, including after an unloaded pallet is
+removed from current inventory. Only Admins and Auditors can view audit logs
+and reports; Technicians cannot access these read-only review endpoints.
 
 The dashboard endpoint is available to Admins and Auditors. It reports current
 storage capacity, occupied/free locations, and pallet details. For each of the
@@ -663,5 +672,5 @@ python manage.py test
 ```
 
 Warehouse tests cover location counts, pallet APIs, dashboard permissions and
-history, loading into storage, rejecting transfer locations, and unloading
-from storage.
+history, audit logs, inventory/activity reports, loading into storage,
+rejecting transfer locations, and unloading from storage.
