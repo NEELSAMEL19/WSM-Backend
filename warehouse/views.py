@@ -229,10 +229,12 @@ class InventoryReportView(APIView):
         occupied = Pallet.objects.filter(
             location__location_type="STORAGE"
         ).count()
-        inventory = Pallet.objects.values("product_name").annotate(
-            pallet_count=Count("id"),
-            total_quantity=Sum("quantity"),
-        ).order_by("product_name")
+        products = list(
+            Pallet.objects.values("product_name").annotate(
+                pallet_count=Count("id"),
+                total_quantity=Sum("quantity"),
+            ).order_by("product_name")
+        )
         total_quantity = Pallet.objects.aggregate(
             total=Sum("quantity")
         )["total"] or 0
@@ -245,7 +247,7 @@ class InventoryReportView(APIView):
                 "pallet_count": Pallet.objects.count(),
                 "total_quantity": total_quantity,
             },
-            "products": inventory,
+            "products": products,
         })
 
 
@@ -260,7 +262,7 @@ class ActivityReportView(APIView):
             loads=Count("id", filter=Q(action="LOAD")),
             unloads=Count("id", filter=Q(action="UNLOAD")),
         )
-        activity_by_day = (
+        activity_by_day = list(
             activities.annotate(day=TruncDate("occurred_at"))
             .values("day")
             .annotate(
@@ -299,12 +301,7 @@ class LoadPalletView(APIView):
             })
 
         pallet = serializer.save(location=location)
-        _record_pallet_activity(
-            request,
-            "LOAD",
-            pallet,
-            location,
-        )
+        _record_pallet_activity(request, "LOAD", pallet, location)
 
         return Response(
             {
@@ -351,12 +348,7 @@ class UnloadPalletView(APIView):
             })
 
         pallet_number = pallet.pallet_number
-        _record_pallet_activity(
-            request,
-            "UNLOAD",
-            pallet,
-            location,
-        )
+        _record_pallet_activity(request, "UNLOAD", pallet, location)
         pallet.delete()
 
         return Response({
