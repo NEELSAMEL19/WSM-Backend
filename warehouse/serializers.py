@@ -1,6 +1,6 @@
 
 from rest_framework import serializers
-from .models import WarehouseLocation, Pallet
+from .models import WarehouseActivityLog, WarehouseLocation, Pallet
 
 
 class PalletSerializer(serializers.ModelSerializer):
@@ -58,4 +58,21 @@ class PalletCreateSerializer(serializers.ModelSerializer):
             "product_name",
             "quantity",
             "location",
+        ]
+
+
+class WarehouseActivityLogSerializer(serializers.ModelSerializer):
+
+    class Meta:
+        model = WarehouseActivityLog
+        fields = [
+            "id",
+            "action",
+            "actor_username",
+            "pallet_number",
+            "barcode",
+            "product_name",
+            "quantity",
+            "location_code",
+            "occurred_at",
         ]

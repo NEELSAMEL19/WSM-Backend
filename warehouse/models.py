@@ -1,3 +1,4 @@
+from django.conf import settings
 from django.db import models
 from django.core.validators import MinValueValidator
 
@@ -135,3 +136,33 @@ class OccupancySnapshot(models.Model):
 
     def __str__(self):
         return f"Occupancy on {self.snapshot_date}"
+
+
+class WarehouseActivityLog(models.Model):
+
+    ACTION_CHOICES = (
+        ("LOAD", "Pallet loaded"),
+        ("UNLOAD", "Pallet unloaded"),
+    )
+
+    actor = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="warehouse_activity",
+    )
+    actor_username = models.CharField(max_length=150)
+    action = models.CharField(max_length=10, choices=ACTION_CHOICES)
+    pallet_number = models.CharField(max_length=100)
+    barcode = models.CharField(max_length=150)
+    product_name = models.CharField(max_length=255)
+    quantity = models.PositiveIntegerField()
+    location_code = models.CharField(max_length=2)
+    occurred_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-occurred_at", "-id"]
+
+    def __str__(self):
+        return f"{self.action}: {self.pallet_number} at {self.occurred_at}"
