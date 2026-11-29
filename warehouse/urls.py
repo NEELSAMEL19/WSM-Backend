@@ -8,6 +8,9 @@ from .views import (
     PalletBarcodeLookupView,
     PalletSearchView,
     WarehouseDashboardView,
+    WarehouseAuditLogView,
+    InventoryReportView,
+    ActivityReportView,
     LoadPalletView,
     UnloadPalletView,
 )
@@ -49,6 +52,21 @@ urlpatterns = [
         "dashboard/",
         WarehouseDashboardView.as_view(),
         name="warehouse-dashboard",
+    ),
+    path(
+        "audit-logs/",
+        WarehouseAuditLogView.as_view(),
+        name="warehouse-audit-logs",
+    ),
+    path(
+        "reports/inventory/",
+        InventoryReportView.as_view(),
+        name="warehouse-inventory-report",
+    ),
+    path(
+        "reports/activity/",
+        ActivityReportView.as_view(),
+        name="warehouse-activity-report",
     ),
     path(
         "load/",

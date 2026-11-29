@@ -1,22 +1,43 @@
 from datetime import timedelta
 
-from django.db.models import Q
+from django.db.models import Count, Q, Sum
+from django.db.models.functions import TruncDate
 from django.utils import timezone
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.generics import ListAPIView, RetrieveAPIView
-from .models import OccupancySnapshot, WarehouseLocation, Pallet
+from .models import (
+    OccupancySnapshot,
+    Pallet,
+    WarehouseActivityLog,
+    WarehouseLocation,
+)
 from .serializers import (
-    WarehouseLocationSerializer,
-    PalletSerializer,
     PalletCreateSerializer,
+    PalletSerializer,
+    WarehouseActivityLogSerializer,
+    WarehouseLocationSerializer,
 )
 from .permissions import IsAuditorOrAdmin, IsTechnicianOrAdmin
 from django.db import transaction
 
 from rest_framework import status
 from rest_framework.exceptions import NotFound, ValidationError
+
+
+def _record_pallet_activity(request, action, pallet, location):
+    WarehouseActivityLog.objects.create(
+        actor=request.user,
+        actor_username=request.user.get_username(),
+        action=action,
+        pallet_number=pallet.pallet_number,
+        barcode=pallet.barcode,
+        product_name=pallet.product_name,
+        quantity=pallet.quantity,
+        location_code=location.location_code,
+    )
+
 
 class WarehouseLocationListView(APIView):
 
@@ -190,6 +211,73 @@ class WarehouseDashboardView(APIView):
         })
 
 
+class WarehouseAuditLogView(ListAPIView):
+
+    permission_classes = [IsAuthenticated, IsAuditorOrAdmin]
+    serializer_class = WarehouseActivityLogSerializer
+    queryset = WarehouseActivityLog.objects.all()
+
+
+class InventoryReportView(APIView):
+
+    permission_classes = [IsAuthenticated, IsAuditorOrAdmin]
+
+    def get(self, request):
+        total_storage = WarehouseLocation.objects.filter(
+            location_type="STORAGE"
+        ).count()
+        occupied = Pallet.objects.filter(
+            location__location_type="STORAGE"
+        ).count()
+        products = list(
+            Pallet.objects.values("product_name").annotate(
+                pallet_count=Count("id"),
+                total_quantity=Sum("quantity"),
+            ).order_by("product_name")
+        )
+        total_quantity = Pallet.objects.aggregate(
+            total=Sum("quantity")
+        )["total"] or 0
+
+        return Response({
+            "summary": {
+                "total_storage_locations": total_storage,
+                "occupied_locations": occupied,
+                "free_locations": total_storage - occupied,
+                "pallet_count": Pallet.objects.count(),
+                "total_quantity": total_quantity,
+            },
+            "products": products,
+        })
+
+
+class ActivityReportView(APIView):
+
+    permission_classes = [IsAuthenticated, IsAuditorOrAdmin]
+
+    def get(self, request):
+        activities = WarehouseActivityLog.objects.all()
+        totals = activities.aggregate(
+            total_events=Count("id"),
+            loads=Count("id", filter=Q(action="LOAD")),
+            unloads=Count("id", filter=Q(action="UNLOAD")),
+        )
+        activity_by_day = list(
+            activities.annotate(day=TruncDate("occurred_at"))
+            .values("day")
+            .annotate(
+                loads=Count("id", filter=Q(action="LOAD")),
+                unloads=Count("id", filter=Q(action="UNLOAD")),
+            )
+            .order_by("day")
+        )
+
+        return Response({
+            "summary": totals,
+            "activity_by_day": activity_by_day,
+        })
+
+
 class LoadPalletView(APIView):
 
     permission_classes = [IsTechnicianOrAdmin]
@@ -213,6 +301,7 @@ class LoadPalletView(APIView):
             })
 
         pallet = serializer.save(location=location)
+        _record_pallet_activity(request, "LOAD", pallet, location)
 
         return Response(
             {
@@ -259,7 +348,7 @@ class UnloadPalletView(APIView):
             })
 
         pallet_number = pallet.pallet_number
-
+        _record_pallet_activity(request, "UNLOAD", pallet, location)
         pallet.delete()
 
         return Response({
