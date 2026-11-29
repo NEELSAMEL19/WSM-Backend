@@ -1,7 +1,15 @@
+import os
+from io import StringIO
+from unittest.mock import patch
+
+from django.core.management import call_command
+from django.core.management.base import CommandError
 from django.test import TestCase, override_settings
 from rest_framework.test import APIClient
 
+from shuttle.models import Shuttle
 from .models import User
+from warehouse.models import OccupancySnapshot, Pallet, WarehouseLocation
 
 
 @override_settings(AUTH_COOKIE_SECURE=True)
@@ -212,3 +220,67 @@ class AdminAccountManagementTests(TestCase):
         response = self.client.get('/api/users/')
 
         self.assertEqual(response.status_code, 403)
+
+
+class DemoSeedCommandTests(TestCase):
+    demo_environment = {
+        'EVAL_ADMIN_USERNAME': 'seed-admin',
+        'EVAL_ADMIN_PASSWORD': 'Local-admin-password-2026!',
+        'EVAL_AUDITOR_USERNAME': 'seed-auditor',
+        'EVAL_AUDITOR_PASSWORD': 'Local-auditor-password-2026!',
+        'EVAL_TECHNICIAN_USERNAME': 'seed-technician',
+        'EVAL_TECHNICIAN_PASSWORD': 'Local-technician-password-2026!',
+    }
+
+    def test_seed_demo_is_repeatable_and_preserves_non_demo_data(self):
+        regular_user = User.objects.create_user(
+            username='regular-account',
+            password='Existing-user-password-2026!',
+        )
+
+        with patch.dict(os.environ, self.demo_environment):
+            call_command('seed_demo', stdout=StringIO())
+            call_command('seed_demo', stdout=StringIO())
+
+        updated_environment = self.demo_environment.copy()
+        updated_environment['EVAL_ADMIN_PASSWORD'] = (
+            'Updated-local-admin-password-2026!'
+        )
+        with patch.dict(os.environ, updated_environment):
+            call_command('seed_demo', stdout=StringIO())
+
+        regular_user.refresh_from_db()
+        self.assertFalse(regular_user.is_demo)
+        self.assertTrue(
+            regular_user.check_password('Existing-user-password-2026!')
+        )
+        self.assertEqual(User.objects.filter(is_demo=True).count(), 3)
+        self.assertEqual(WarehouseLocation.objects.count(), 25)
+        self.assertEqual(Pallet.objects.filter(
+            pallet_number__startswith='DEMO-PALLET-'
+        ).count(), 3)
+        self.assertEqual(Shuttle.objects.filter(
+            identifier='SHUTTLE-001'
+        ).count(), 1)
+        self.assertEqual(OccupancySnapshot.objects.count(), 7)
+        self.assertTrue(
+            User.objects.get(username='seed-admin').check_password(
+                updated_environment['EVAL_ADMIN_PASSWORD']
+            )
+        )
+
+    def test_seed_demo_refuses_to_overwrite_a_non_demo_account(self):
+        existing_user = User.objects.create_user(
+            username=self.demo_environment['EVAL_ADMIN_USERNAME'],
+            password='Existing-user-password-2026!',
+        )
+
+        with patch.dict(os.environ, self.demo_environment):
+            with self.assertRaises(CommandError):
+                call_command('seed_demo', stdout=StringIO())
+
+        existing_user.refresh_from_db()
+        self.assertTrue(
+            existing_user.check_password('Existing-user-password-2026!')
+        )
+        self.assertEqual(WarehouseLocation.objects.count(), 0)
