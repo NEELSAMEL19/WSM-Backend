@@ -4,6 +4,9 @@ from .models import WarehouseLocation, Pallet
 
 
 class PalletSerializer(serializers.ModelSerializer):
+    location_code = serializers.ReadOnlyField(
+        source="location.location_code"
+    )
 
     class Meta:
         model = Pallet
@@ -13,6 +16,7 @@ class PalletSerializer(serializers.ModelSerializer):
             "barcode",
             "product_name",
             "quantity",
+            "location_code",
             "created_at",
             "updated_at",
         ]
