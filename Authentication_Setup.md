@@ -463,7 +463,7 @@ During local development, `DEBUG=True`, so the auth cookies are not marked
 ## Step 26 – Create Auditor and Technician accounts
 
 After signing in as an `ADMIN`, create accounts with requests to
-`POST /api/auth/register/`. For example:
+`POST /api/users/`. For example:
 
 ```json
 {
@@ -486,6 +486,42 @@ After signing in as an `ADMIN`, create accounts with requests to
 Send the access cookie with these requests. Since registration is a POST
 request authenticated by a cookie, include the CSRF token in
 `X-CSRFToken` as well.
+
+Registration creates `AUDITOR` and `TECHNICIAN` accounts; an Admin role cannot
+be assigned through this endpoint. Passwords must be at least eight characters
+and pass the configured Django password validators. The older
+`POST /api/auth/register/` route remains available for compatibility.
+
+## Admin account management API
+
+The following endpoints require an authenticated user whose application role
+is `ADMIN`. Browser clients using the authentication cookie must also send the
+CSRF token on each write request.
+
+| Method | Endpoint | Purpose |
+| --- | --- | --- |
+| `GET` | `/api/users/` | List accounts. Optional `role`, `status=active\|inactive`, and `search` query parameters filter by role, account status, or username/email. |
+| `POST` | `/api/users/` | Create an account with username, email, password, and optional role. |
+| `GET` | `/api/users/<id>/` | Read one account's safe profile. |
+| `PATCH` | `/api/users/<id>/` | Update username, email, role (`AUDITOR` or `TECHNICIAN`), and/or `is_active`. |
+| `POST` | `/api/users/<id>/reset-password/` | Set a new account password using `{"password":"..."}`. |
+| `DELETE` | `/api/users/<id>/` | Remove login access by deactivating the account; its records are retained. |
+
+For example, deactivate an account while changing its role:
+
+```json
+{
+  "role": "AUDITOR",
+  "is_active": false
+}
+```
+
+Deactivation removes login access without deleting the account or its related
+records. The password reset endpoint hashes the new password and applies the
+configured password validators; passwords are never returned by the API. The
+last active Admin account cannot be deactivated, preventing administrative
+lockout. The earlier `/api/auth/admin/users/` management routes remain
+available for compatibility.
 
 ## Step 27 – Use the cookie flow from a browser frontend
 
