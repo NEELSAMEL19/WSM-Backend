@@ -579,8 +579,9 @@ class PalletAdmin(admin.ModelAdmin):
 
 Step 14 - Warehouse API summary
 
-All warehouse endpoints require authentication. Send the access token using
-the Bearer authorization header:
+Warehouse read endpoints require authentication. Loading and unloading require
+the Technician or Admin role; Auditors have read-only access. Send the access
+token using the Bearer authorization header:
 
 ```text
 Authorization: Bearer <access-token>
@@ -592,8 +593,16 @@ Available endpoints:
 | --- | --- | --- |
 | GET | `/api/warehouse/locations/` | List locations and occupancy counts |
 | GET | `/api/warehouse/locations/<id>/` | Retrieve one location |
+| GET | `/api/warehouse/pallets/` | List pallets and their storage locations |
+| GET | `/api/warehouse/pallets/<id>/` | Retrieve one pallet |
+| GET | `/api/warehouse/pallets/search/?q=ABC123` | Search pallet number, barcode, and product name |
 | POST | `/api/warehouse/load/` | Load a pallet into a storage location |
 | POST | `/api/warehouse/unload/` | Unload a pallet from a storage location |
+
+Pallet list, detail, and search endpoints require authentication. Search is
+case-insensitive and accepts a non-empty `q` query parameter; it returns a
+list, which is empty when there are no matches. Pallet responses include the
+current `location_code`.
 
 Load a pallet example:
 
