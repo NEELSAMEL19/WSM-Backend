@@ -23,7 +23,7 @@ from .permissions import IsAuditorOrAdmin, IsTechnicianOrAdmin
 from django.db import transaction
 
 from rest_framework import status
-from rest_framework.exceptions import ValidationError
+from rest_framework.exceptions import NotFound, ValidationError
 
 
 def _record_pallet_activity(request, action, pallet, location):
@@ -100,6 +100,26 @@ class PalletDetailView(RetrieveAPIView):
     queryset = Pallet.objects.select_related("location")
 
 
+class PalletBarcodeLookupView(RetrieveAPIView):
+
+    permission_classes = [IsAuthenticated]
+    serializer_class = PalletSerializer
+
+    def get_object(self):
+        barcode = self.request.query_params.get("barcode", "").strip()
+        if not barcode:
+            raise ValidationError({
+                "barcode": "A non-empty barcode is required."
+            })
+
+        try:
+            return Pallet.objects.select_related("location").get(
+                barcode=barcode
+            )
+        except Pallet.DoesNotExist as exc:
+            raise NotFound("No pallet matches this barcode.") from exc
+
+
 class PalletSearchView(ListAPIView):
 
     permission_classes = [IsAuthenticated]
@@ -122,7 +142,7 @@ class PalletSearchView(ListAPIView):
 
 class WarehouseDashboardView(APIView):
 
-    permission_classes = [IsAuthenticated, IsAuditorOrAdmin]
+    permission_classes = [IsAuthenticated]
 
     def get(self, request):
         today = timezone.localdate()
@@ -144,29 +164,32 @@ class WarehouseDashboardView(APIView):
         }
 
         history = []
-        for day_offset in range(7):
-            snapshot_date = first_day + timedelta(days=day_offset)
-            if snapshot_date == today:
-                history.append({
-                    "date": snapshot_date,
-                    "occupied_locations": occupied,
-                    "free_locations": free,
-                    "total_storage_locations": total_storage,
-                    "source": "live",
-                })
-                continue
+        if request.user.role in ("ADMIN", "AUDITOR"):
+            for day_offset in range(7):
+                snapshot_date = first_day + timedelta(days=day_offset)
+                if snapshot_date == today:
+                    history.append({
+                        "date": snapshot_date,
+                        "occupied_locations": occupied,
+                        "free_locations": free,
+                        "total_storage_locations": total_storage,
+                        "source": "live",
+                    })
+                    continue
 
-            snapshot = snapshots.get(snapshot_date)
-            if snapshot is not None:
-                history.append({
-                    "date": snapshot.snapshot_date,
-                    "occupied_locations": snapshot.occupied_locations,
-                    "free_locations": snapshot.free_locations,
-                    "total_storage_locations": (
-                        snapshot.total_storage_locations
-                    ),
-                    "source": "sample" if snapshot.is_sample else "snapshot",
-                })
+                snapshot = snapshots.get(snapshot_date)
+                if snapshot is not None:
+                    history.append({
+                        "date": snapshot.snapshot_date,
+                        "occupied_locations": snapshot.occupied_locations,
+                        "free_locations": snapshot.free_locations,
+                        "total_storage_locations": (
+                            snapshot.total_storage_locations
+                        ),
+                        "source": (
+                            "sample" if snapshot.is_sample else "snapshot"
+                        ),
+                    })
 
         return Response({
             "warehouse": {

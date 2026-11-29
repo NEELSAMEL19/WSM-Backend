@@ -5,6 +5,7 @@ from .views import (
     WarehouseLocationDetailView,
     PalletListView,
     PalletDetailView,
+    PalletBarcodeLookupView,
     PalletSearchView,
     WarehouseDashboardView,
     WarehouseAuditLogView,
@@ -31,6 +32,11 @@ urlpatterns = [
         "pallets/search/",
         PalletSearchView.as_view(),
         name="pallet-search",
+    ),
+    path(
+        "pallets/barcode/",
+        PalletBarcodeLookupView.as_view(),
+        name="pallet-barcode-lookup",
     ),
     path(
         "pallets/",

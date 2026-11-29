@@ -120,6 +120,34 @@ class WarehouseApiTests(TestCase):
 
         self.assertEqual(response.status_code, 400)
 
+    def test_pallet_barcode_lookup_returns_matching_pallet(self):
+        Pallet.objects.create(
+            pallet_number="PALLET-BARCODE",
+            barcode="SCAN-123",
+            product_name="Scanned Product",
+            quantity=4,
+            location=self.location,
+        )
+
+        response = self.client.get(
+            reverse("pallet-barcode-lookup"),
+            {"barcode": "SCAN-123"},
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data["pallet_number"], "PALLET-BARCODE")
+        self.assertEqual(response.data["location_code"], "A2")
+
+    def test_pallet_barcode_lookup_validates_and_rejects_unknown_codes(self):
+        missing_code = self.client.get(reverse("pallet-barcode-lookup"))
+        unknown_code = self.client.get(
+            reverse("pallet-barcode-lookup"),
+            {"barcode": "UNKNOWN"},
+        )
+
+        self.assertEqual(missing_code.status_code, 400)
+        self.assertEqual(unknown_code.status_code, 404)
+
     def test_load_rejects_transfer_location(self):
         response = self.client.post(
             reverse("load-pallet"),
@@ -249,10 +277,11 @@ class WarehouseApiTests(TestCase):
         self.assertEqual(len(response.data["occupancy_history"]), 7)
         self.assertEqual(response.data["occupancy_history"][-1]["source"], "live")
 
-    def test_dashboard_is_for_admins_and_auditors(self):
+    def test_dashboard_shows_technicians_operations_without_history(self):
         response = self.client.get(reverse("warehouse-dashboard"))
 
-        self.assertEqual(response.status_code, 403)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data["occupancy_history"], [])
 
         admin_user = User.objects.create_user(
             username="dashboard-admin",
