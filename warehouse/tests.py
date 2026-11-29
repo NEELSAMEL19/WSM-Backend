@@ -4,7 +4,12 @@ from django.core.management import call_command
 from rest_framework.test import APIClient
 
 from accounts.models import User
-from .models import OccupancySnapshot, WarehouseLocation, Pallet
+from .models import (
+    OccupancySnapshot,
+    Pallet,
+    WarehouseActivityLog,
+    WarehouseLocation,
+)
 
 
 class WarehouseApiTests(TestCase):
@@ -51,6 +56,10 @@ class WarehouseApiTests(TestCase):
 
         self.assertEqual(response.status_code, 201)
         self.assertTrue(Pallet.objects.filter(pallet_number="PALLET-001").exists())
+        activity = WarehouseActivityLog.objects.get()
+        self.assertEqual(activity.action, "LOAD")
+        self.assertEqual(activity.actor, self.user)
+        self.assertEqual(activity.location_code, "A2")
 
     def test_pallet_list_includes_location(self):
         Pallet.objects.create(
@@ -144,6 +153,10 @@ class WarehouseApiTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.data["status"], "AVAILABLE")
         self.assertFalse(Pallet.objects.filter(location=self.location).exists())
+        activity = WarehouseActivityLog.objects.get()
+        self.assertEqual(activity.action, "UNLOAD")
+        self.assertEqual(activity.pallet_number, "PALLET-003")
+        self.assertEqual(activity.barcode, "BARCODE-003")
 
     def test_auditor_cannot_load_or_unload_pallets(self):
         auditor = User.objects.create_user(
@@ -256,3 +269,62 @@ class WarehouseApiTests(TestCase):
         call_command("seed_occupancy_history", verbosity=0)
 
         self.assertEqual(OccupancySnapshot.objects.count(), 7)
+
+    def test_auditor_can_review_audit_logs_and_reports(self):
+        self.client.post(
+            reverse("load-pallet"),
+            {
+                "pallet_number": "PALLET-REPORT",
+                "barcode": "BARCODE-REPORT",
+                "product_name": "Report Product",
+                "quantity": 8,
+                "location": self.location.id,
+            },
+            format="json",
+        )
+        self.client.post(
+            reverse("unload-pallet"),
+            {"location": self.location.id},
+            format="json",
+        )
+
+        auditor = User.objects.create_user(
+            username="report-auditor",
+            password="test-password",
+            role="AUDITOR",
+        )
+        self.client.force_authenticate(auditor)
+
+        logs_response = self.client.get(reverse("warehouse-audit-logs"))
+        inventory_response = self.client.get(
+            reverse("warehouse-inventory-report")
+        )
+        activity_response = self.client.get(
+            reverse("warehouse-activity-report")
+        )
+
+        self.assertEqual(logs_response.status_code, 200)
+        self.assertEqual(len(logs_response.data), 2)
+        self.assertEqual(logs_response.data[0]["action"], "UNLOAD")
+        self.assertEqual(logs_response.data[0]["pallet_number"], "PALLET-REPORT")
+        self.assertEqual(inventory_response.status_code, 200)
+        self.assertEqual(
+            inventory_response.data["summary"]["total_quantity"],
+            0,
+        )
+        self.assertEqual(activity_response.status_code, 200)
+        self.assertEqual(activity_response.data["summary"]["loads"], 1)
+        self.assertEqual(activity_response.data["summary"]["unloads"], 1)
+        self.assertEqual(len(activity_response.data["activity_by_day"]), 1)
+
+    def test_technician_cannot_access_audit_logs_or_reports(self):
+        endpoints = (
+            "warehouse-audit-logs",
+            "warehouse-inventory-report",
+            "warehouse-activity-report",
+        )
+
+        for endpoint in endpoints:
+            with self.subTest(endpoint=endpoint):
+                response = self.client.get(reverse(endpoint))
+                self.assertEqual(response.status_code, 403)
