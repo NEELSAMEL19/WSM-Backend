@@ -1,14 +1,15 @@
-from django.shortcuts import render
+from django.db.models import Q
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated
-from rest_framework.generics import RetrieveAPIView
+from rest_framework.generics import ListAPIView, RetrieveAPIView
 from .models import WarehouseLocation, Pallet
 from .serializers import (
     WarehouseLocationSerializer,
     PalletSerializer,
     PalletCreateSerializer,
 )
+from .permissions import IsTechnicianOrAdmin
 from django.db import transaction
 
 from rest_framework import status
@@ -21,7 +22,8 @@ class WarehouseLocationListView(APIView):
     def get(self, request):
 
         locations = WarehouseLocation.objects.select_related(
-            "pallet"
+            "pallet",
+            "pallet__location",
         ).all()
 
         serializer = WarehouseLocationSerializer(
@@ -55,12 +57,48 @@ class WarehouseLocationDetailView(RetrieveAPIView):
     serializer_class = WarehouseLocationSerializer
 
     queryset = WarehouseLocation.objects.select_related(
-        "pallet"
+        "pallet",
+        "pallet__location",
     )
+
+
+class PalletListView(ListAPIView):
+
+    permission_classes = [IsAuthenticated]
+    serializer_class = PalletSerializer
+    queryset = Pallet.objects.select_related("location").order_by("id")
+
+
+class PalletDetailView(RetrieveAPIView):
+
+    permission_classes = [IsAuthenticated]
+    serializer_class = PalletSerializer
+    queryset = Pallet.objects.select_related("location")
+
+
+class PalletSearchView(ListAPIView):
+
+    permission_classes = [IsAuthenticated]
+    serializer_class = PalletSerializer
+    queryset = Pallet.objects.select_related("location").order_by("id")
+
+    def get_queryset(self):
+        query = self.request.query_params.get("q", "").strip()
+        if not query:
+            raise ValidationError({
+                "q": "A non-empty search query is required."
+            })
+
+        return self.queryset.filter(
+            Q(pallet_number__icontains=query)
+            | Q(barcode__icontains=query)
+            | Q(product_name__icontains=query)
+        )
+
 
 class LoadPalletView(APIView):
 
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsTechnicianOrAdmin]
 
     @transaction.atomic
     def post(self, request):
@@ -93,7 +131,7 @@ class LoadPalletView(APIView):
 
 class UnloadPalletView(APIView):
 
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsTechnicianOrAdmin]
 
     @transaction.atomic
     def post(self, request):

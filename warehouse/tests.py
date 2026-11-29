@@ -51,6 +51,65 @@ class WarehouseApiTests(TestCase):
         self.assertEqual(response.status_code, 201)
         self.assertTrue(Pallet.objects.filter(pallet_number="PALLET-001").exists())
 
+    def test_pallet_list_includes_location(self):
+        Pallet.objects.create(
+            pallet_number="PALLET-010",
+            barcode="BARCODE-010",
+            product_name="Test Product",
+            quantity=5,
+            location=self.location,
+        )
+
+        response = self.client.get(reverse("pallet-list"))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(len(response.data), 1)
+        self.assertEqual(response.data[0]["location_code"], "A2")
+
+    def test_pallet_detail_returns_one_pallet(self):
+        pallet = Pallet.objects.create(
+            pallet_number="PALLET-011",
+            barcode="BARCODE-011",
+            product_name="Test Product",
+            quantity=5,
+            location=self.location,
+        )
+
+        response = self.client.get(
+            reverse("pallet-detail", args=[pallet.pk])
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data["pallet_number"], "PALLET-011")
+        self.assertEqual(response.data["location_code"], "A2")
+
+    def test_pallet_search_matches_barcode_and_product_name(self):
+        Pallet.objects.create(
+            pallet_number="PALLET-012",
+            barcode="ABC123",
+            product_name="Test Product",
+            quantity=5,
+            location=self.location,
+        )
+
+        for query in ("ABC123", "test product"):
+            with self.subTest(query=query):
+                response = self.client.get(
+                    reverse("pallet-search"),
+                    {"q": query},
+                )
+                self.assertEqual(response.status_code, 200)
+                self.assertEqual(len(response.data), 1)
+                self.assertEqual(
+                    response.data[0]["pallet_number"],
+                    "PALLET-012",
+                )
+
+    def test_pallet_search_requires_non_empty_query(self):
+        response = self.client.get(reverse("pallet-search"))
+
+        self.assertEqual(response.status_code, 400)
+
     def test_load_rejects_transfer_location(self):
         response = self.client.post(
             reverse("load-pallet"),
@@ -84,3 +143,69 @@ class WarehouseApiTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.data["status"], "AVAILABLE")
         self.assertFalse(Pallet.objects.filter(location=self.location).exists())
+
+    def test_auditor_cannot_load_or_unload_pallets(self):
+        auditor = User.objects.create_user(
+            username="warehouse-auditor",
+            password="test-password",
+            role="AUDITOR",
+        )
+        self.client.force_authenticate(auditor)
+
+        load_response = self.client.post(
+            reverse("load-pallet"),
+            {
+                "pallet_number": "PALLET-020",
+                "barcode": "BARCODE-020",
+                "product_name": "Test Product",
+                "quantity": 3,
+                "location": self.location.id,
+            },
+            format="json",
+        )
+        self.assertEqual(load_response.status_code, 403)
+        self.assertFalse(Pallet.objects.filter(pallet_number="PALLET-020").exists())
+
+        pallet = Pallet.objects.create(
+            pallet_number="PALLET-021",
+            barcode="BARCODE-021",
+            product_name="Test Product",
+            quantity=3,
+            location=self.location,
+        )
+        unload_response = self.client.post(
+            reverse("unload-pallet"),
+            {"location": self.location.id},
+            format="json",
+        )
+
+        self.assertEqual(unload_response.status_code, 403)
+        self.assertTrue(Pallet.objects.filter(pk=pallet.pk).exists())
+
+    def test_admin_can_load_and_unload_pallets(self):
+        admin_user = User.objects.create_user(
+            username="warehouse-admin",
+            password="test-password",
+            role="ADMIN",
+        )
+        self.client.force_authenticate(admin_user)
+
+        load_response = self.client.post(
+            reverse("load-pallet"),
+            {
+                "pallet_number": "PALLET-022",
+                "barcode": "BARCODE-022",
+                "product_name": "Test Product",
+                "quantity": 3,
+                "location": self.location.id,
+            },
+            format="json",
+        )
+        self.assertEqual(load_response.status_code, 201)
+
+        unload_response = self.client.post(
+            reverse("unload-pallet"),
+            {"location": self.location.id},
+            format="json",
+        )
+        self.assertEqual(unload_response.status_code, 200)
