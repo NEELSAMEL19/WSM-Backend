@@ -595,7 +595,9 @@ Available endpoints:
 | GET | `/api/warehouse/locations/<id>/` | Retrieve one location |
 | GET | `/api/warehouse/pallets/` | List pallets and their storage locations |
 | GET | `/api/warehouse/pallets/<id>/` | Retrieve one pallet |
+| GET | `/api/warehouse/pallets/barcode/?barcode=ABC123` | Look up one pallet by exact barcode |
 | GET | `/api/warehouse/pallets/search/?q=ABC123` | Search pallet number, barcode, and product name |
+<<<<<<< Updated upstream
 | GET | `/api/warehouse/dashboard/` | Admin/Auditor warehouse summary, pallet list, and seven-day occupancy history |
 | POST | `/api/warehouse/load/` | Load a pallet into a storage location |
 | POST | `/api/warehouse/unload/` | Unload a pallet from a storage location |
@@ -606,6 +608,28 @@ last seven calendar days, completed dates use a saved daily snapshot (sample
 rows are marked `source: "sample"`); today's point always uses live occupancy.
 The history is a daily point-in-time count, not a daily average or movement
 log.
+=======
+| GET | `/api/warehouse/dashboard/` | Operational summary for all roles; seven-day history for Admins/Auditors |
+| GET | `/api/warehouse/audit-logs/` | Admin/Auditor load and unload history |
+| GET | `/api/warehouse/reports/inventory/` | Admin/Auditor inventory counts grouped by product |
+| GET | `/api/warehouse/reports/activity/` | Admin/Auditor load/unload totals and daily activity |
+| POST | `/api/warehouse/load/` | Load a pallet into a storage location |
+| POST | `/api/warehouse/unload/` | Unload a pallet from a storage location |
+
+Audit log entries are recorded in the same transaction as each successful
+load/unload operation. They preserve the pallet details, storage location,
+actor username, action, and timestamp, including after an unloaded pallet is
+removed from current inventory. Only Admins and Auditors can view audit logs
+and reports; Technicians cannot access these read-only review endpoints.
+
+The dashboard endpoint reports current storage capacity, occupied/free
+locations, and pallet details to all authenticated roles. For Admins and
+Auditors it also returns the seven-day occupancy history; Technicians receive
+the operational summary without historical data. For each of the last seven
+calendar days, completed dates use a saved daily snapshot (sample rows are
+marked `source: "sample"`); today's point always uses live occupancy. The
+history is a daily point-in-time count, not a daily average or movement log.
+>>>>>>> Stashed changes
 
 After initializing locations and loading any desired sample pallets, prepare
 the seven-day history with:

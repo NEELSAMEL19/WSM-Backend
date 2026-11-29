@@ -10,26 +10,48 @@ For the full list of settings and their values, see
 https://docs.djangoproject.com/en/6.1/ref/settings/
 """
 
+import os
+import secrets
 from pathlib import Path
+from urllib.parse import parse_qs, unquote, urlparse
+
+from django.core.exceptions import ImproperlyConfigured
+from dotenv import load_dotenv
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
+load_dotenv(BASE_DIR / '.env')
+
+
+def _environment_bool(name, default):
+    value = os.environ.get(name)
+    if value is None:
+        return default
+    return value.strip().lower() in ('1', 'true', 'yes', 'on')
+
+
+def _environment_list(name, default=''):
+    value = os.environ.get(name, default)
+    return [item.strip() for item in value.split(',') if item.strip()]
 
 
 # Quick-start development settings - unsuitable for production
 # See https://docs.djangoproject.com/en/6.1/howto/deployment/checklist/
 
-# SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = 'django-insecure-nrkhy7zhowf2&-sq5)=jfc22@2#tsbf)dn5(k8ndi^7pqboi0y'
+# Use a process-local key for development; production must provide one.
+DEBUG = _environment_bool('DJANGO_DEBUG', True)
+SECRET_KEY = os.environ.get('DJANGO_SECRET_KEY')
+if not SECRET_KEY:
+    if not DEBUG:
+        raise ImproperlyConfigured(
+            'DJANGO_SECRET_KEY must be configured when DJANGO_DEBUG is false.'
+        )
+    SECRET_KEY = secrets.token_urlsafe(50)
 
-# SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = True
-
-ALLOWED_HOSTS = [
-    "wsm-backend-wija.onrender.com",
-    "localhost",
-    "127.0.0.1",
-]
+ALLOWED_HOSTS = _environment_list(
+    'DJANGO_ALLOWED_HOSTS',
+    'wsm-backend-wija.onrender.com,localhost,127.0.0.1',
+)
 
 # Application definition
 
@@ -85,12 +107,53 @@ WSGI_APPLICATION = 'config.wsgi.application'
 # Database
 # https://docs.djangoproject.com/en/6.1/ref/settings/#databases
 
-DATABASES = {
-    'default': {
-        'ENGINE': 'django.db.backends.sqlite3',
-        'NAME': BASE_DIR / 'db.sqlite3',
+sqlite_path = os.environ.get('SQLITE_PATH')
+database_url = os.environ.get('DATABASE_URL')
+if sqlite_path:
+    sqlite_name = Path(sqlite_path)
+    if not sqlite_name.is_absolute():
+        sqlite_name = BASE_DIR / sqlite_name
+    sqlite_name.parent.mkdir(parents=True, exist_ok=True)
+    DATABASES = {
+        'default': {
+            'ENGINE': 'django.db.backends.sqlite3',
+            'NAME': sqlite_name,
+        }
     }
-}
+elif database_url:
+    parsed_database_url = urlparse(database_url)
+    if parsed_database_url.scheme not in ('postgres', 'postgresql'):
+        raise ImproperlyConfigured(
+            'DATABASE_URL must use the postgres or postgresql scheme.'
+        )
+    database_name = unquote(parsed_database_url.path.lstrip('/'))
+    if not database_name:
+        raise ImproperlyConfigured(
+            'DATABASE_URL must include a PostgreSQL database name.'
+        )
+    database_options = {}
+    query_options = parse_qs(parsed_database_url.query)
+    if 'sslmode' in query_options:
+        database_options['sslmode'] = query_options['sslmode'][-1]
+    DATABASES = {
+        'default': {
+            'ENGINE': 'django.db.backends.postgresql',
+            'NAME': database_name,
+            'USER': unquote(parsed_database_url.username or ''),
+            'PASSWORD': unquote(parsed_database_url.password or ''),
+            'HOST': parsed_database_url.hostname or '',
+            'PORT': parsed_database_url.port or '',
+            'CONN_MAX_AGE': 60,
+            'OPTIONS': database_options,
+        }
+    }
+else:
+    DATABASES = {
+        'default': {
+            'ENGINE': 'django.db.backends.sqlite3',
+            'NAME': BASE_DIR / 'db.sqlite3',
+        }
+    }
 
 
 # Password validation
@@ -147,5 +210,40 @@ REST_FRAMEWORK = {
     ),
 }
 
-AUTH_COOKIE_SECURE = not DEBUG
-AUTH_COOKIE_SAMESITE = 'Lax'
+AUTH_COOKIE_SECURE = _environment_bool('AUTH_COOKIE_SECURE', not DEBUG)
+AUTH_COOKIE_SAMESITE = os.environ.get('AUTH_COOKIE_SAMESITE', 'Lax')
+CSRF_COOKIE_SECURE = _environment_bool('CSRF_COOKIE_SECURE', not DEBUG)
+CSRF_COOKIE_SAMESITE = os.environ.get(
+    'CSRF_COOKIE_SAMESITE',
+    AUTH_COOKIE_SAMESITE,
+)
+SESSION_COOKIE_SECURE = _environment_bool('SESSION_COOKIE_SECURE', not DEBUG)
+SECURE_SSL_REDIRECT = _environment_bool('SECURE_SSL_REDIRECT', not DEBUG)
+SECURE_HSTS_SECONDS = int(os.environ.get('SECURE_HSTS_SECONDS', '0'))
+SECURE_HSTS_INCLUDE_SUBDOMAINS = _environment_bool(
+    'SECURE_HSTS_INCLUDE_SUBDOMAINS',
+    False,
+)
+SECURE_HSTS_PRELOAD = _environment_bool('SECURE_HSTS_PRELOAD', False)
+if _environment_bool('DJANGO_SECURE_PROXY_SSL_HEADER', False):
+    SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
+
+email_backend = os.environ.get(
+    'DJANGO_EMAIL_BACKEND',
+    (
+        'django.core.mail.backends.console.EmailBackend'
+        if DEBUG else 'django.core.mail.backends.smtp.EmailBackend'
+    ),
+)
+MAILERS = {
+    'default': {
+        'BACKEND': email_backend,
+    },
+}
+
+CORS_ALLOWED_ORIGINS = _environment_list('CORS_ALLOWED_ORIGINS')
+CORS_ALLOW_CREDENTIALS = _environment_bool(
+    'CORS_ALLOW_CREDENTIALS',
+    True,
+)
+CSRF_TRUSTED_ORIGINS = _environment_list('CSRF_TRUSTED_ORIGINS')
