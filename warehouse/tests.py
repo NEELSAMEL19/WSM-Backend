@@ -1,9 +1,10 @@
 from django.test import TestCase
 from django.urls import reverse
+from django.core.management import call_command
 from rest_framework.test import APIClient
 
 from accounts.models import User
-from .models import WarehouseLocation, Pallet
+from .models import OccupancySnapshot, WarehouseLocation, Pallet
 
 
 class WarehouseApiTests(TestCase):
@@ -209,3 +210,49 @@ class WarehouseApiTests(TestCase):
             format="json",
         )
         self.assertEqual(unload_response.status_code, 200)
+
+    def test_dashboard_returns_live_summary_pallets_and_seven_day_history(self):
+        Pallet.objects.create(
+            pallet_number="PALLET-DASH",
+            barcode="BARCODE-DASH",
+            product_name="Dashboard Product",
+            quantity=7,
+            location=self.location,
+        )
+        call_command("seed_occupancy_history", verbosity=0)
+
+        auditor = User.objects.create_user(
+            username="dashboard-auditor",
+            password="test-password",
+            role="AUDITOR",
+        )
+        self.client.force_authenticate(auditor)
+        response = self.client.get(reverse("warehouse-dashboard"))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data["warehouse"]["occupied_locations"], 1)
+        self.assertEqual(response.data["warehouse"]["free_locations"], 0)
+        self.assertEqual(response.data["pallets"][0]["pallet_number"], "PALLET-DASH")
+        self.assertEqual(len(response.data["occupancy_history"]), 7)
+        self.assertEqual(response.data["occupancy_history"][-1]["source"], "live")
+
+    def test_dashboard_is_for_admins_and_auditors(self):
+        response = self.client.get(reverse("warehouse-dashboard"))
+
+        self.assertEqual(response.status_code, 403)
+
+        admin_user = User.objects.create_user(
+            username="dashboard-admin",
+            password="test-password",
+            role="ADMIN",
+        )
+        self.client.force_authenticate(admin_user)
+        response = self.client.get(reverse("warehouse-dashboard"))
+
+        self.assertEqual(response.status_code, 200)
+
+    def test_occupancy_seed_is_idempotent(self):
+        call_command("seed_occupancy_history", verbosity=0)
+        call_command("seed_occupancy_history", verbosity=0)
+
+        self.assertEqual(OccupancySnapshot.objects.count(), 7)

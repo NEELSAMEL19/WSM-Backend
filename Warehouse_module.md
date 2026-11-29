@@ -596,8 +596,28 @@ Available endpoints:
 | GET | `/api/warehouse/pallets/` | List pallets and their storage locations |
 | GET | `/api/warehouse/pallets/<id>/` | Retrieve one pallet |
 | GET | `/api/warehouse/pallets/search/?q=ABC123` | Search pallet number, barcode, and product name |
+| GET | `/api/warehouse/dashboard/` | Admin/Auditor warehouse summary, pallet list, and seven-day occupancy history |
 | POST | `/api/warehouse/load/` | Load a pallet into a storage location |
 | POST | `/api/warehouse/unload/` | Unload a pallet from a storage location |
+
+The dashboard endpoint is available to Admins and Auditors. It reports current
+storage capacity, occupied/free locations, and pallet details. For each of the
+last seven calendar days, completed dates use a saved daily snapshot (sample
+rows are marked `source: "sample"`); today's point always uses live occupancy.
+The history is a daily point-in-time count, not a daily average or movement
+log.
+
+After initializing locations and loading any desired sample pallets, prepare
+the seven-day history with:
+
+```powershell
+python manage.py seed_occupancy_history
+```
+
+The command is safe to rerun: it creates missing historical dates without
+overwriting them and refreshes today's snapshot from current warehouse state.
+On a fresh database, the previous six sample counts are reproducibly derived
+from current occupancy using fixed offsets, bounded by storage capacity.
 
 Pallet list, detail, and search endpoints require authentication. Search is
 case-insensitive and accepts a non-empty `q` query parameter; it returns a
@@ -642,5 +662,6 @@ Run the test suite:
 python manage.py test
 ```
 
-Warehouse tests cover location counts, loading into storage, rejecting transfer
-locations, and unloading from storage.
+Warehouse tests cover location counts, pallet APIs, dashboard permissions and
+history, loading into storage, rejecting transfer locations, and unloading
+from storage.
