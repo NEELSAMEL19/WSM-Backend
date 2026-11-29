@@ -25,8 +25,11 @@ SECRET_KEY = 'django-insecure-nrkhy7zhowf2&-sq5)=jfc22@2#tsbf)dn5(k8ndi^7pqboi0y
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = True
 
-ALLOWED_HOSTS = []
-
+ALLOWED_HOSTS = [
+    "wsm-backend-wija.onrender.com",
+    "localhost",
+    "127.0.0.1",
+]
 
 # Application definition
 
