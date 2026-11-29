@@ -1,15 +1,18 @@
+from datetime import timedelta
+
 from django.db.models import Q
+from django.utils import timezone
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.generics import ListAPIView, RetrieveAPIView
-from .models import WarehouseLocation, Pallet
+from .models import OccupancySnapshot, WarehouseLocation, Pallet
 from .serializers import (
     WarehouseLocationSerializer,
     PalletSerializer,
     PalletCreateSerializer,
 )
-from .permissions import IsTechnicianOrAdmin
+from .permissions import IsAuditorOrAdmin, IsTechnicianOrAdmin
 from django.db import transaction
 
 from rest_framework import status
@@ -94,6 +97,74 @@ class PalletSearchView(ListAPIView):
             | Q(barcode__icontains=query)
             | Q(product_name__icontains=query)
         )
+
+
+class WarehouseDashboardView(APIView):
+
+    permission_classes = [IsAuthenticated, IsAuditorOrAdmin]
+
+    def get(self, request):
+        today = timezone.localdate()
+        first_day = today - timedelta(days=6)
+        total_storage = WarehouseLocation.objects.filter(
+            location_type="STORAGE"
+        ).count()
+        occupied = Pallet.objects.filter(
+            location__location_type="STORAGE"
+        ).count()
+        free = total_storage - occupied
+
+        snapshots = {
+            snapshot.snapshot_date: snapshot
+            for snapshot in OccupancySnapshot.objects.filter(
+                snapshot_date__gte=first_day,
+                snapshot_date__lte=today,
+            )
+        }
+
+        history = []
+        for day_offset in range(7):
+            snapshot_date = first_day + timedelta(days=day_offset)
+            if snapshot_date == today:
+                history.append({
+                    "date": snapshot_date,
+                    "occupied_locations": occupied,
+                    "free_locations": free,
+                    "total_storage_locations": total_storage,
+                    "source": "live",
+                })
+                continue
+
+            snapshot = snapshots.get(snapshot_date)
+            if snapshot is not None:
+                history.append({
+                    "date": snapshot.snapshot_date,
+                    "occupied_locations": snapshot.occupied_locations,
+                    "free_locations": snapshot.free_locations,
+                    "total_storage_locations": (
+                        snapshot.total_storage_locations
+                    ),
+                    "source": "sample" if snapshot.is_sample else "snapshot",
+                })
+
+        return Response({
+            "warehouse": {
+                "total_locations": WarehouseLocation.objects.count(),
+                "transfer_points": WarehouseLocation.objects.filter(
+                    location_type="TRANSFER"
+                ).count(),
+                "total_storage_locations": total_storage,
+                "occupied_locations": occupied,
+                "free_locations": free,
+            },
+            "pallets": PalletSerializer(
+                Pallet.objects.select_related("location").order_by(
+                    "pallet_number"
+                ),
+                many=True,
+            ).data,
+            "occupancy_history": history,
+        })
 
 
 class LoadPalletView(APIView):

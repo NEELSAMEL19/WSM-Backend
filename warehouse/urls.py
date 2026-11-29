@@ -6,6 +6,7 @@ from .views import (
     PalletListView,
     PalletDetailView,
     PalletSearchView,
+    WarehouseDashboardView,
     LoadPalletView,
     UnloadPalletView,
 )
@@ -37,6 +38,11 @@ urlpatterns = [
         "pallets/<int:pk>/",
         PalletDetailView.as_view(),
         name="pallet-detail",
+    ),
+    path(
+        "dashboard/",
+        WarehouseDashboardView.as_view(),
+        name="warehouse-dashboard",
     ),
     path(
         "load/",

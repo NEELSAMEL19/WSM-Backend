@@ -120,3 +120,18 @@ class Pallet(models.Model):
 
     def __str__(self):
         return self.pallet_number
+
+
+class OccupancySnapshot(models.Model):
+
+    snapshot_date = models.DateField(unique=True)
+    occupied_locations = models.PositiveSmallIntegerField()
+    free_locations = models.PositiveSmallIntegerField()
+    total_storage_locations = models.PositiveSmallIntegerField()
+    is_sample = models.BooleanField(default=False)
+
+    class Meta:
+        ordering = ["snapshot_date"]
+
+    def __str__(self):
+        return f"Occupancy on {self.snapshot_date}"
