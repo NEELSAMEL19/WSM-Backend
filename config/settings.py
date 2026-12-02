@@ -133,8 +133,9 @@ elif database_url:
         )
     database_options = {}
     query_options = parse_qs(parsed_database_url.query)
-    if 'sslmode' in query_options:
-        database_options['sslmode'] = query_options['sslmode'][-1]
+    for option in ('sslmode', 'channel_binding'):
+        if option in query_options:
+            database_options[option] = query_options[option][-1]
     DATABASES = {
         'default': {
             'ENGINE': 'django.db.backends.postgresql',
