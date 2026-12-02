@@ -1,4 +1,3 @@
-from django.db.models import Q
 from django.conf import settings
 from django.middleware.csrf import get_token
 from django.utils.decorators import method_decorator
@@ -12,13 +11,8 @@ from rest_framework_simplejwt.settings import api_settings
 from rest_framework_simplejwt.views import TokenObtainPairView, TokenRefreshView
 
 from .models import User
-from .serializers import (
-    AdminPasswordResetSerializer,
-    AdminUserUpdateSerializer,
-    RegisterSerializer,
-    UserSerializer,
-)
 from .permissions import IsAdminRole
+from .serializers import RegisterSerializer, UserSerializer
 
 
 ACCESS_COOKIE = 'access_token'
@@ -119,94 +113,6 @@ class CSRFTokenView(APIView):
         return Response({'csrfToken': get_token(request._request)})
 
 
-class RegisterView(generics.CreateAPIView):
-
-    queryset = User.objects.all()
-    serializer_class = RegisterSerializer
-    permission_classes = [permissions.IsAuthenticated, IsAdminRole]
-
-
-class AdminUserListView(generics.ListCreateAPIView):
-
-    serializer_class = UserSerializer
-    permission_classes = [
-        permissions.IsAuthenticated,
-        IsAdminRole
-    ]
-
-    def get_serializer_class(self):
-        if self.request.method == 'POST':
-            return RegisterSerializer
-        return self.serializer_class
-
-    def get_queryset(self):
-        queryset = User.objects.all().order_by('-date_joined')
-
-        # Filter by role
-        role = self.request.query_params.get('role')
-        if role:
-            queryset = queryset.filter(role=role.upper())
-
-        # Filter by account status
-        account_status = self.request.query_params.get('status')
-        if account_status == 'active':
-            queryset = queryset.filter(is_active=True)
-        elif account_status == 'inactive':
-            queryset = queryset.filter(is_active=False)
-
-        # Search by username or email
-        search = self.request.query_params.get('search')
-        if search:
-            queryset = queryset.filter(
-                Q(username__icontains=search) |
-                Q(email__icontains=search)
-            )
-
-        return queryset
-
-
-class AdminUserDetailView(generics.RetrieveUpdateDestroyAPIView):
-
-    queryset = User.objects.all()
-    serializer_class = AdminUserUpdateSerializer
-    permission_classes = [
-        permissions.IsAuthenticated,
-        IsAdminRole
-    ]
-
-    def get_serializer_class(self):
-        if self.request.method == 'GET':
-            return UserSerializer
-        return self.serializer_class
-
-    def perform_destroy(self, instance):
-        serializer = AdminUserUpdateSerializer(
-            instance,
-            data={'is_active': False},
-            partial=True,
-            context=self.get_serializer_context(),
-        )
-        serializer.is_valid(raise_exception=True)
-        serializer.save()
-
-
-class AdminPasswordResetView(generics.GenericAPIView):
-
-    queryset = User.objects.all()
-    serializer_class = AdminPasswordResetSerializer
-    permission_classes = [
-        permissions.IsAuthenticated,
-        IsAdminRole
-    ]
-
-    def post(self, request, *args, **kwargs):
-        user = self.get_object()
-        serializer = self.get_serializer(user, data=request.data)
-        serializer.is_valid(raise_exception=True)
-        serializer.save()
-        return Response({'detail': 'Password updated successfully.'})
-
-
 class CurrentUserView(APIView):
 
     permission_classes = [permissions.IsAuthenticated]
@@ -214,3 +120,10 @@ class CurrentUserView(APIView):
     def get(self, request):
         serializer = UserSerializer(request.user)
         return Response(serializer.data)
+
+
+class RegisterView(generics.CreateAPIView):
+
+    queryset = User.objects.all()
+    serializer_class = RegisterSerializer
+    permission_classes = [permissions.IsAuthenticated, IsAdminRole]

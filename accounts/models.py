@@ -16,7 +16,6 @@ class User(AbstractUser):
         choices=ROLE_CHOICES,
         default='TECHNICIAN'
     )
-    is_demo = models.BooleanField(default=False, editable=False)
 
     def __str__(self):
         return self.username

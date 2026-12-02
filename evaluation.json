@@ -5,8 +5,6 @@
     "CSRF_TRUSTED_ORIGINS": "{ui_url}",
     "CORS_ALLOW_CREDENTIALS": "true"
   },
-  "setup_commands": [
-    "python manage.py seed_demo"
-  ],
+  "setup_commands": [],
   "ready_path": "/health/"
 }
